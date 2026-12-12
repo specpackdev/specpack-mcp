@@ -1,0 +1,196 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Widgets API",
+    "version": "1.0.0",
+    "description": "A tiny example spec, served next to the SpecPack wheel so the first-run block on https://specpack.web.app can be executed exactly as printed, with no file of your own. Real specs work the same way."
+  },
+  "servers": [{ "url": "https://api.widgets.invalid/v1" }],
+  "security": [{ "bearer": [] }],
+  "components": {
+    "securitySchemes": {
+      "bearer": { "type": "http", "scheme": "bearer" }
+    },
+    "schemas": {
+      "Widget": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "size": { "type": "integer", "enum": [1, 2, 3] },
+          "in_stock": { "type": "boolean" }
+        }
+      },
+      "WidgetInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "size": { "type": "integer" },
+          "in_stock": { "type": "boolean" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/widgets": {
+      "get": {
+        "operationId": "widgets_list",
+        "summary": "List widgets",
+        "tags": ["widgets"],
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" }
+          },
+          {
+            "name": "in_stock",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All widgets matching the filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Widget" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "widgets_create",
+        "summary": "Create a widget",
+        "tags": ["widgets"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WidgetInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created widget",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "get": {
+        "operationId": "widgets_get",
+        "summary": "Get one widget by id",
+        "tags": ["widgets"],
+        "responses": {
+          "200": {
+            "description": "The widget",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          },
+          "404": { "description": "No such widget" }
+        }
+      },
+      "patch": {
+        "operationId": "widgets_update",
+        "summary": "Update a widget",
+        "tags": ["widgets"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WidgetInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated widget",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "widgets_delete",
+        "summary": "Delete a widget",
+        "tags": ["widgets"],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "404": { "description": "No such widget" }
+        }
+      }
+    },
+    "/widgets/{id}/stock": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "post": {
+        "operationId": "widgets_restock",
+        "summary": "Restock a widget",
+        "tags": ["widgets", "inventory"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "quantity": { "type": "integer" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "New stock level" }
+        }
+      }
+    }
+  }
+}
