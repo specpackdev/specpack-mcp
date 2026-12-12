@@ -1,0 +1,16 @@
+include LICENSE
+include README.md
+include EVIDENCE.md
+recursive-include specpack *.py
+recursive-include tests *.py
+recursive-include tests/corpus *.json.gz
+include tests/tiny_spec.json
+# Cycle 44: the example spec the landing page's "Try it" block downloads and
+# compiles. It is shipped next to the wheel by publish_site.sh, and belongs in
+# the sdist too so a reader working from source has the same first run.
+recursive-include examples *.json
+include pyproject.toml
+recursive-include tools *.py
+prune tests/ts_client
+prune tests/js_client
+global-exclude __pycache__ *.py[cod] .DS_Store
