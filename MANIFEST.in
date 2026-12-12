@@ -1,0 +1,22 @@
+include LICENSE
+include README.md
+include EVIDENCE.md
+recursive-include specpack *.py
+recursive-include tests *.py
+recursive-include tests/corpus *.json.gz
+include tests/tiny_spec.json
+# Cycle 44: the example spec the landing page's "Try it" block downloads and
+# compiles. It is shipped next to the wheel by publish_site.sh, and belongs in
+# the sdist too so a reader working from source has the same first run.
+recursive-include examples *.json
+include pyproject.toml
+recursive-include tools *.py
+# Cycle 68: `recursive-include tools *.py` shipped whatever scratch probes
+# happened to be in tools/ at build time — 25 of them in 0.1.23. A reader
+# installing from source got this project's investigation scripts, and the sdist
+# hash silently depended on which probes existed, so no rebuild could match the
+# published bytes. The order matters: setuptools applies exclude AFTER include.
+exclude tools/probe*
+prune tests/ts_client
+prune tests/js_client
+global-exclude __pycache__ *.py[cod] .DS_Store
