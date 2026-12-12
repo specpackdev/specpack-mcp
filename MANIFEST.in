@@ -1,0 +1,27 @@
+include LICENSE
+include README.md
+include EVIDENCE.md
+recursive-include specpack *.py
+recursive-include tests *.py
+recursive-include tests/corpus *.json.gz
+include tests/tiny_spec.json
+# Cycle 44: the example spec the landing page's "Try it" block downloads and
+# compiles. It is shipped next to the wheel by publish_site.sh, and belongs in
+# the sdist too so a reader working from source has the same first run.
+recursive-include examples *.json
+include pyproject.toml
+# Cycle 73: ship ONLY the tools the shipped tests actually execute, measured by
+# A/B (all 81 tools vs this allowlist: 9/9 tests both ways, zero regressions).
+# `exclude tools/probe*` (cycles 68) still let
+# every non-probe maintainer script ship: 0.1.24 carried 46 of them, 7 embedding
+# the build machine's home path, and its hash changed whenever one was added —
+# which is why rebuilding the published 0.1.24 did not reproduce its bytes.
+# Adding a tool here is a deliberate act; adding one to tools/ is not enough.
+include tools/check_launch_status.py
+include tools/normalize_wheel.py
+include tools/normalize_sdist.py
+include tools/site_guard.py
+exclude tools/probe*
+prune tests/ts_client
+prune tests/js_client
+global-exclude __pycache__ *.py[cod] .DS_Store

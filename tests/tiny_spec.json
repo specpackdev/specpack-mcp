@@ -1,0 +1,59 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Widgets API", "version": "1.4.0" },
+  "servers": [{ "url": "https://api.widgets.invalid/v1" }],
+  "security": [{ "bearer": [] }],
+  "components": {
+    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer" } },
+    "schemas": {
+      "Widget": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "size": { "type": "integer" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/widgets": {
+      "get": {
+        "operationId": "widgets_list",
+        "tags": ["widgets"],
+        "summary": "List all widgets in the catalog",
+        "parameters": [
+          { "name": "limit", "in": "query", "required": false,
+            "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      },
+      "post": {
+        "operationId": "widgets_create",
+        "tags": ["widgets"],
+        "summary": "Create a new widget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Widget" }
+            }
+          }
+        },
+        "responses": { "201": { "description": "created" }, "400": { "description": "bad request" } }
+      }
+    },
+    "/widgets/{widgetId}": {
+      "delete": {
+        "operationId": "widgets_delete",
+        "tags": ["widgets"],
+        "summary": "Delete a widget by id",
+        "parameters": [
+          { "name": "widgetId", "in": "path", "required": true,
+            "schema": { "type": "string" } }
+        ],
+        "responses": { "204": { "description": "deleted" } }
+      }
+    }
+  }
+}

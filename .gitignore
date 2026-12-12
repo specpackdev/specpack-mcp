@@ -1,0 +1,12 @@
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+specs/
+corpus_out/
+probe/
+tmp_mutant*
