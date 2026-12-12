@@ -1,0 +1,187 @@
+"""Cycle 61: a registry listing claim must be earned, and the record must match reality.
+
+The project's recurring failure is believing a 200. The Official MCP Registry is
+different from mcp.directory — it VALIDATES (an invalid name is rejected with 422,
+measured in tools/publish_registry61.py before publishing) — but that still only
+proves the record was accepted, not that an outsider can see it. So this test
+enforces three things without touching the network:
+
+  1. the registry entry exists and its claimed install source is real on disk
+     (the release artifacts it names are the ones in dist/)
+  2. LISTED is only legal when listing_url + listing_http_status 200 + verified_at
+     are all present, and the listing_url is a registry SEARCH url
+     (a /publish response is not a listing)
+  3. the record's version matches pyproject.toml and the shipped wheel name
+  4. negative controls: strip the verification, and claim LISTED off the publish
+     response, then require the validator to reject both
+
+Run: python3 tests/test_registry_listing.py
+"""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROJ = os.path.dirname(HERE)
+RECORD = os.path.join(PROJ, "submissions.json")
+PYPROJECT = os.path.join(PROJ, "pyproject.toml")
+DIST = os.path.join(PROJ, "dist")
+REGISTRY = "registry.modelcontextprotocol.io"
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append((name, bool(ok), detail))
+    print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail else ""))
+
+
+def version():
+    text = open(PYPROJECT, encoding="utf-8").read()
+    m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
+    return m.group(1) if m else None
+
+
+def validate(entry, label="record", want_version=None):
+    """Semantic checks for one registry entry; the controls run this on doctored copies."""
+    ok = True
+    for field in ("directory", "endpoint", "status", "checker", "control",
+                  "submit_tool", "response_means", "name"):
+        if not entry.get(field):
+            print(f"  {label}: missing {field}")
+            ok = False
+
+    name = entry.get("name", "")
+    if not re.match(r"^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$", name or ""):
+        print(f"  {label}: name is not reverse-DNS: {name!r}")
+        ok = False
+
+    status = entry.get("status")
+    if status not in ("FILED", "LISTED", "REJECTED"):
+        print(f"  {label}: bad status {status!r}")
+        ok = False
+
+    for field in ("checker", "control", "submit_tool"):
+        cmd = entry.get(field) or ""
+        parts = cmd.split()
+        path = parts[-1] if parts else ""
+        if path.startswith("tools/") and not os.path.isfile(os.path.join(PROJ, path)):
+            print(f"  {label}: {field} names a missing file: {path}")
+            ok = False
+
+    if status == "LISTED":
+        url = entry.get("listing_url") or ""
+        if entry.get("listing_http_status") != 200 or not url or not entry.get("verified_at"):
+            print(f"  {label}: LISTED without a fetched listing_url/status/verified_at")
+            ok = False
+        if "/publish" in url or "/servers" not in url:
+            print(f"  {label}: listing_url is not a search URL: {url}")
+            ok = False
+
+    if want_version:
+        claimed = entry.get("version") or ""
+        if claimed and claimed != want_version:
+            print(f"  {label}: entry version {claimed} != pyproject {want_version}")
+            ok = False
+
+    # Cycle 65: "LISTED" is not "installable". Our record was active with packages: [] and
+    # remotes: [] (measured live), so a client had nothing to run. The record we publish must
+    # name an install source, and an mcpb source must carry a real sha256.
+    install = entry.get("install_source") or {}
+    pkgs = install.get("packages") or []
+    if not pkgs and not install.get("remote"):
+        print(f"  {label}: no install source recorded (packages and remotes both empty)")
+        ok = False
+    for p in pkgs:
+        if p.get("registryType") == "mcpb" and not re.match(r"^[a-f0-9]{64}$",
+                                                            p.get("fileSha256") or ""):
+            print(f"  {label}: mcpb source without a valid fileSha256")
+            ok = False
+        if not str(p.get("identifier") or "").startswith("https://"):
+            print(f"  {label}: package identifier is not a URL: {p.get('identifier')!r}")
+            ok = False
+    return ok
+
+
+def main():
+    if not os.path.isfile(RECORD):
+        check("submissions.json exists", False, RECORD)
+        return finish()
+    data = json.load(open(RECORD, encoding="utf-8"))
+    subs = data.get("submissions") or []
+
+    entries = [e for e in subs if e.get("directory") == REGISTRY]
+    check("registry entry recorded (cycle 61)", len(entries) == 1, f"{len(entries)} found")
+    if not entries:
+        return finish()
+    e = entries[0]
+
+    v = version()
+    check("entry passes full validation", validate(e, "record", v))
+
+    # the install source it names must be a real artifact, not a promise
+    wheel = f"specpack_mcp-{v}-py3-none-any.whl"
+    check("shipped wheel for this version exists in dist/",
+          os.path.isfile(os.path.join(DIST, wheel)), wheel)
+
+    # the listing claim must be backed by an anonymous re-read
+    check("listing was verified anonymously (verified_by present)",
+          bool(e.get("verified_by")))
+    check("listing_url is the public search endpoint",
+          "/servers?search" in (e.get("listing_url") or ""))
+
+    # controls: the validator must be able to say no
+    doctored = json.loads(json.dumps(e))
+    for k in ("listing_url", "listing_http_status", "verified_at"):
+        doctored.pop(k, None)
+    check("control: LISTED without a fetched URL is rejected",
+          not validate(doctored, "ctl-no-url", v))
+
+    doctored2 = json.loads(json.dumps(e))
+    doctored2["listing_url"] = "https://registry.modelcontextprotocol.io/v0.1/publish"
+    check("control: pointing listing_url at the publish response is rejected",
+          not validate(doctored2, "ctl-publish-url", v))
+
+    doctored3 = json.loads(json.dumps(e))
+    doctored3["version"] = "9.9.9"
+    check("control: entry version drifting from pyproject is rejected",
+          not validate(doctored3, "ctl-version", v))
+
+    # a name collision must be recorded, not silently absorbed: 'specpack' is also
+    # an unrelated npm project by another publisher in the same registry (measured).
+    coll = e.get("name_collision") or {}
+    check("name collision with another publisher is recorded",
+          bool(coll.get("other")) and coll.get("other") != e.get("name")
+          and bool(coll.get("note")),
+          coll.get("other", "missing"))
+
+    # Cycle 65 controls: the validator must catch "listed but not installable" in both shapes
+    # it can appear — an mcpb source with no hash, and a record with no source at all.
+    doctored4 = json.loads(json.dumps(e))
+    doctored4["install_source"] = {"packages": [{"registryType": "mcpb",
+                                                 "identifier": "https://github.com/x/y.mcpb"}]}
+    check("control: mcpb source without fileSha256 is rejected",
+          not validate(doctored4, "ctl-nohash", v))
+
+    doctored5 = json.loads(json.dumps(e))
+    doctored5["install_source"] = {}
+    check("control: a record with no install source is rejected",
+          not validate(doctored5, "ctl-noinstall", v))
+
+    return finish()
+
+
+def finish():
+    passed = sum(1 for _, ok, _ in checks if ok)
+    total = len(checks)
+    print(f"\n{passed}/{total} checks passed")
+    if passed != total:
+        print("REGISTRY LISTING: FAILED")
+        return 1
+    print("REGISTRY LISTING: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
