@@ -171,3 +171,14 @@ against grep are in [EVIDENCE.md](EVIDENCE.md).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Need an MCP server for your own API?
+
+If you'd rather not do it yourself: I compile and test MCP servers from OpenAPI specs as a service.
+
+- $99 - basic compile: your spec turned into a working MCP server
+- $249 - tested, deployment-ready server, 48h turnaround
+
+Site and pricing: https://specpack.web.app
+
+I'm the author of SpecPack (open source, MIT). The free compiler is `pip install specpack-mcp`.
